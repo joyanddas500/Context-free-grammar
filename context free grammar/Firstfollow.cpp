@@ -3,11 +3,13 @@ using namespace std;
 
 const char EPSILON = '0';
 
+// In this program, uppercase letters are treated as non-terminals.
 bool isNonTerminal(char ch)
 {
     return ch >= 'A' && ch <= 'Z';
 }
 
+// Adds one set into another and tells us if anything new was added.
 bool addSet(set<char> &target, const set<char> &source, bool includeEpsilon)
 {
     bool changed = false;
@@ -24,10 +26,12 @@ bool addSet(set<char> &target, const set<char> &source, bool includeEpsilon)
     return changed;
 }
 
+// Finds FIRST for a full string like "ABC", not only for one symbol.
 set<char> firstOfString(const string &symbols, const map<char, set<char>> &firstSet)
 {
     set<char> result;
 
+    // Empty part after a symbol means epsilon can be used.
     if (symbols.empty())
     {
         result.insert(EPSILON);
@@ -38,6 +42,7 @@ set<char> firstOfString(const string &symbols, const map<char, set<char>> &first
 
     for (char symbol : symbols)
     {
+        // A terminal starts the string directly, so it becomes FIRST.
         if (!isNonTerminal(symbol))
         {
             result.insert(symbol);
@@ -48,6 +53,7 @@ set<char> firstOfString(const string &symbols, const map<char, set<char>> &first
         auto found = firstSet.find(symbol);
         if (found != firstSet.end())
         {
+            // Add everything from FIRST(symbol) except epsilon for now.
             for (char ch : found->second)
             {
                 if (ch != EPSILON)
@@ -56,6 +62,7 @@ set<char> firstOfString(const string &symbols, const map<char, set<char>> &first
 
             if (found->second.count(EPSILON) == 0)
             {
+                // If this symbol cannot be epsilon, later symbols do not matter.
                 allCanBeEpsilon = false;
                 break;
             }
@@ -81,6 +88,7 @@ int main()
     map<char, vector<string>> productions;
     map<char, set<char>> firstSet, followSet;
 
+    // 0 is used here as epsilon, so the grammar input stays easy to type.
     cout << "Enter grammar in this format:\n";
     cout << "S ABCDE\n";
     cout << "S ABCDE\n";
@@ -100,6 +108,7 @@ int main()
     nonTerminals.push_back(startSymbol);
     for (char ch : nonTerminalsInput)
     {
+        // Keeping non-terminals uppercase avoids confusion with terminals.
         if (!isNonTerminal(ch))
         {
             cout << "Non-terminals should be uppercase letters.\n";
@@ -130,6 +139,7 @@ int main()
 
         stringstream ss(rhsAll);
         string rhs;
+        // A production like a|0 is split into separate right-hand sides.
         while (getline(ss, rhs, '|'))
         {
             if (rhs.empty())
@@ -142,6 +152,7 @@ int main()
         }
     }
 
+    // Create empty FIRST and FOLLOW sets for every non-terminal first.
     for (char nonTerminal : nonTerminals)
     {
         firstSet[nonTerminal];
@@ -149,6 +160,7 @@ int main()
     }
 
     bool changed = true;
+    // Keep updating FIRST sets until no set changes anymore.
     while (changed)
     {
         changed = false;
@@ -164,9 +176,11 @@ int main()
         }
     }
 
+    // The start symbol always gets end-marker in its FOLLOW set.
     followSet[startSymbol].insert('$');
 
     changed = true;
+    // Keep updating FOLLOW sets until they become stable.
     while (changed)
     {
         changed = false;
@@ -181,14 +195,17 @@ int main()
                     if (!isNonTerminal(symbol))
                         continue;
 
+                    // beta is the part that appears after the current non-terminal.
                     string beta = rhs.substr(i + 1);
                     set<char> betaFirst = firstOfString(beta, firstSet);
 
+                    // FIRST(beta), without epsilon, goes into FOLLOW(symbol).
                     if (addSet(followSet[symbol], betaFirst, false))
                         changed = true;
 
                     if (beta.empty() || betaFirst.count(EPSILON) > 0)
                     {
+                        // If beta can vanish, FOLLOW(lhs) also belongs to FOLLOW(symbol).
                         if (addSet(followSet[symbol], followSet[lhs], true))
                             changed = true;
                     }
